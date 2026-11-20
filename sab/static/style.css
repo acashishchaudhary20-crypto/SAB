@@ -77,3 +77,4 @@ table.kv th { width: 20%; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer; color: var(--ink); }
 .chip:hover { background: #f1f5f8; }
+.err-t { color: var(--warn); } .warn-t { color: #9a5b00; } .ok-t { color: var(--ok); }

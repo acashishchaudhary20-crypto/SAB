@@ -139,7 +139,7 @@ def build_content(kind, request_text, selected, settings, upload_folder, extra_p
     parts.append(f"\nWHAT THE USER WANTS:\n{request_text}")
     if extra_points:
         parts.append(f"\nPOINTS THAT MUST BE COVERED:\n{extra_points}")
-    examples = style_examples(kind)
+    examples = style_examples(kind) if kind in KINDS else []
     if examples:
         parts.append("\nSTYLE EXAMPLES - earlier documents of our office. Follow their format, headings, numbering, "
                      "tone and sign-off; do NOT copy their facts:")

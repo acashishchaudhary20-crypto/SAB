@@ -49,6 +49,27 @@ Claude searches all records and connected-folder files, opens the original docum
 work, saves notes / draft letters, and lists every change it made with links. Follow-up questions continue the same
 conversation. Needs the API key (below). The records and files it reads are sent to the Anthropic API for that task.
 
+## ✔ Verify a document before issue
+
+Checks a finished note / letter against the records and reports **errors** (must fix), **to check** (could not
+confirm) and **confirmed** items:
+
+- every letter number quoted exists in Correspondence and **the date quoted with it matches the register**;
+- **day counts** between two dates in the same sentence ("from 01.01.2026 to 31.03.2026 i.e. 90 days");
+- impossible dates (30.02, 31.06), amounts (₹ / Rs / crore / lakh) and chainages present in the records;
+- unfilled blanks: `[ ]`, `____`, `XX`, `TBD`;
+- optional **AI fact check**: Claude compares every statement with the source letters / documents and marks it
+  supported / contradicted / not found, quoting the evidence and giving the correction.
+
+Where to run it:
+- **In SAB:** sidebar → **✔ Verify a document** (paste text or upload .docx / .pdf), or the **✔ Verify** button on any
+  letter / note, or **✔ Verify this draft** under a composed draft. The 🤖 Assistant runs the same check on every
+  document it writes and fixes the errors before saving.
+- **In Terminal:** `python3 verify_doc.py "~/Desktop/Note on EOT.docx" --ai` (or `pbpaste | python3 verify_doc.py -`
+  to check whatever you copied). Exit code 0 = passed, 1 = errors.
+- **In any AI chat:** paste the prompt in `chat-tools/VERIFY_PROMPT.md` after the task. In Claude you can instead
+  install `chat-tools/fact-check.zip` as a skill once and then just type **"verify"** after any task.
+
 ## Bring in all your existing files in one go
 
 Sidebar → **⇪ Bulk Import Files** → **Choose a whole folder** (Desktop, Downloads, Google Drive, OneDrive, pen drive –
@@ -146,6 +167,9 @@ sab/db.py               SQLite storage
 sab/app.py              web routes (registers, dashboard, MPR generation, drafting, search, settings)
 sab/assistant.py        Assistant: Claude tool loop over the project database and files
 sab/sync.py             connected folders: background indexing of Desktop / OneDrive / Google Drive
+sab/verify.py           document verification: rule checks + AI fact check
+verify_doc.py           verify a file / text from the command line
+chat-tools/             VERIFY_PROMPT.md (paste in any chat) and fact-check skill (fact-check.zip) for Claude
 sab/compose.py          on-demand notes / letters: record search, AI prompt, Word export
 sab/importer.py         bulk import: auto-filing, text extraction, duplicate check
 sab/drafting.py         letter / DRB template drafts and Claude AI drafting

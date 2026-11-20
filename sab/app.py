@@ -13,6 +13,7 @@ from . import drafting
 from . import assistant
 from . import compose
 from . import sync
+from . import verify as verifier
 from . import importer
 from .modules import MODULES, ROLES, SETTINGS_FIELDS, field_map
 
@@ -712,6 +713,37 @@ def _register_routes(app):
         result = assistant.ask(cid, text)
         result["cid"] = cid
         return result
+
+    # ------------------------------------------------------------ verify a finished document
+    @app.route("/verify", methods=["GET", "POST"])
+    def verify_view():
+        text, title, result = "", "", None
+        if request.method == "GET" and request.args.get("module") in ("letters", "documents") and request.args.get("id", "").isdigit():
+            m = request.args["module"]
+            row = store.get_record(m, int(request.args["id"]))
+            if row is not None:
+                text = (row["body"] if m == "letters" else row["description"]) or ""
+                title = (row["subject"] if m == "letters" else row["title"]) or ""
+                if not text.strip():
+                    flash("This record has no stored text to check (scanned file?). Paste the text instead.", "error")
+        if request.method == "POST":
+            text = request.form.get("content", "")
+            title = request.form.get("title", "")
+            up = request.files.get("file")
+            if up and up.filename:
+                ext = up.filename.rsplit(".", 1)[-1].lower() if "." in up.filename else ""
+                tmp = os.path.join(app.config["UPLOAD_FOLDER"], ".incoming", "verify." + (ext or "bin"))
+                os.makedirs(os.path.dirname(tmp), exist_ok=True)
+                up.save(tmp)
+                text = importer.extract_text(tmp, ext)
+                os.remove(tmp)
+                title = title or up.filename
+                if not text.strip():
+                    flash("Could not read text from that file (scanned PDF?). Paste the text instead.", "error")
+            if text.strip():
+                use_ai = bool(request.form.get("ai")) and drafting.ai_available()
+                result = verifier.verify(text, app.config["UPLOAD_FOLDER"], use_ai=use_ai)
+        return render_template("verify.html", text=text, title=title, result=result)
 
     @app.route("/uploads/<path:name>")
     def uploaded(name):

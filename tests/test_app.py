@@ -340,3 +340,59 @@ def test_ai_key_settings(client, monkeypatch, tmp_path):
     assert (tmp_path / "anthropic_key.txt").read_text() == "sk-ant-api03-ABCDEFGHIJKLMNOPQRSTUV"
     client.post("/settings/ai-key", data={"action": "remove"})
     assert not (tmp_path / "anthropic_key.txt").exists() and "ANTHROPIC_API_KEY" not in os.environ
+
+
+def test_verify_rules_and_page(client):
+    from sab import verify
+    client.post("/m/letters/new", data={"ref_no": "IE/SBP/1056", "letter_date": "2026-09-14", "subject": "EOT-2",
+                                        "body": "provisional EOT for ROW at Ch 12+300, amount Rs. 18.60 crore"})
+    doc = ("NOTE\nSub: EOT-2.\nVide IE letter no. IE/SBP/1056 dated 14.09.2026 the IE recommended EOT.\n"
+           "Our letter no. 1056 dt 15.09.2026 refers.\n"
+           "Delay from 01.01.2026 to 31.03.2026 i.e. 120 days.\n"
+           "Hindrance from 01.04.2026 to 30.04.2026 (30 days).\n"
+           "Claim of Rs. 18.6 crore at Ch 12+300 and Ch 45+000. Letter no. ZZ/999 dated 30.02.2026. [Clause __]")
+    with client.application.app_context():
+        res = verify.verify(doc)
+    by = {(f["kind"], f["level"]) for f in res["findings"]}
+    items = {f["item"]: f for f in res["findings"]}
+    assert items["IE/SBP/1056 dt 14.09.2026"]["level"] == "ok"
+    assert items["1056 dt 15.09.2026"]["level"] == "error"               # wrong date for that letter
+    assert ("Day count", "error") in by and ("Day count", "ok") in by    # 120 wrong, 30 right
+    assert items["30.02.2026"]["level"] == "error"                       # impossible date
+    assert items["ZZ/999 dt 30.02.2026"]["level"] == "warning"           # unknown letter
+    assert any(f["kind"] == "Chainage" and f["level"] == "ok" for f in res["findings"])
+    assert any(f["kind"] == "Chainage" and f["level"] == "warning" and "45+000" in f["item"] for f in res["findings"])
+    assert any(f["kind"] == "Amount" and f["level"] == "ok" for f in res["findings"])
+    assert any(f["kind"] == "Placeholder" for f in res["findings"])
+    assert not res["passed"] and "NOT PASSED" in verify.report_text(res)
+    r = client.post("/verify", data={"content": doc})
+    assert b"NOT PASSED" in r.data and b"Register shows IE/SBP/1056" in r.data
+    r = client.post("/verify", data={"content": "Vide letter no. IE/SBP/1056 dated 14.09.2026 at Ch 12+300."})
+    assert b"PASSED" in r.data and b"NOT PASSED" not in r.data
+    assert b"EOT" in client.get("/verify?module=letters&id=1").data
+
+
+def test_verify_ai(client, monkeypatch):
+    import types
+
+    import anthropic
+
+    from sab import verify
+    client.post("/m/letters/new", data={"ref_no": "L-1", "letter_date": "2026-01-05", "subject": "ROW", "body": "ROW handed over on 05.01.2026"})
+    seen = {}
+
+    class FakeMessages:
+        def parse(self, **kw):
+            seen.update(kw)
+            parsed = verify.FactCheck(overall="One date is wrong.", claims=[
+                verify.Claim(statement="ROW handed over on 10.01.2026", verdict="contradicted",
+                             evidence="ROW handed over on 05.01.2026", source="Letter L-1", correction="05.01.2026")])
+            return types.SimpleNamespace(stop_reason="end_turn", parsed_output=parsed)
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.setattr(anthropic, "Anthropic", lambda *a, **k: types.SimpleNamespace(beta=types.SimpleNamespace(messages=FakeMessages())))
+    r = client.post("/verify", data={"content": "As per letter no. L-1 dated 05.01.2026, ROW handed over on 10.01.2026.", "ai": "1"})
+    assert b"One date is wrong" in r.data and b"NOT PASSED" in r.data
+    text = seen["messages"][0]["content"][-1]["text"]
+    assert "DRAFT TO CHECK" in text and "ROW handed over on 05.01.2026" in text
+    assert seen["output_format"] is verify.FactCheck

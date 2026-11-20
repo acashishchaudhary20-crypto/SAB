@@ -68,6 +68,7 @@
   <div class="actions">
     <button class="btn" name="action" value="save">💾 Save to {{ 'Note Sheets' if kind in ('note','summary','office_order','agenda') else 'Correspondence (Draft)' }}</button>
     <button class="btn ghost" formaction="{{ url_for('compose_docx') }}">⬇ Download Word (.docx)</button>
+    <button class="btn ghost" formaction="{{ url_for('verify_view') }}" formtarget="_blank">✔ Verify this draft</button>
     <button type="button" class="btn ghost" onclick="navigator.clipboard.writeText(this.form.content.value)">Copy</button>
   </div>
 </form>

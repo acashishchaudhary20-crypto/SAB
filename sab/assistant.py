@@ -122,6 +122,12 @@ TOOLS = [
          "entry_type": {"type": "string", "enum": DRB_ENTRY_TYPES},
          "party": {"type": "string", "enum": PARTIES + ["DRB"]}, "summary": {"type": "string"}},
          "required": ["dispute_id", "entry_date", "entry_type"]}},
+    {"name": "verify_document",
+     "description": "Check a finished note / letter against the records before saving it: letter numbers and their "
+                    "dates, day counts between dates, amounts, chainages, impossible dates and unfilled placeholders. "
+                    "Returns errors (must fix) and warnings (could not confirm). Always run this on every document you "
+                    "write, fix the errors, and re-run until no errors remain.",
+     "input_schema": {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}},
     {"name": "sync_folders",
      "description": "Start re-scanning the connected Desktop / OneDrive / Google Drive folders now, to pick up files "
                     "added in the last few minutes. Runs in the background.",
@@ -142,7 +148,7 @@ The project system holds all their letters, note sheets, documents (including ev
 HOW TO WORK
 - For any question or task, first find the facts: run focused searches (letter numbers, subjects, chainages, names), read the relevant records, and open original files when the stored text is missing or you need exact wording. Search again with different words if results are thin.
 - Base every statement on the records. Quote letter numbers and dates exactly. Never invent a fact, date, amount, chainage, clause or letter number; if it is not in the records, say so or leave a [placeholder] in drafts.
-- When asked to prepare a note, letter, notice, reply, brief, MoM or summary: gather the facts, write the complete document in the office format used in the user's own earlier notes/letters (search for them as examples) or standard Government of India / NHAI practice, then SAVE it with save_note or save_letter_draft, and finish with a short summary plus the list of sources used and points to verify.
+- When asked to prepare a note, letter, notice, reply, brief, MoM or summary: gather the facts, write the complete document in the office format used in the user's own earlier notes/letters (search for them as examples) or standard Government of India / NHAI practice, then run verify_document on it, correct every error and confirm or flag every warning, re-run until the only errors left are [placeholders] for facts that are genuinely not in the records (list those under "points to verify"), then SAVE it with save_note or save_letter_draft, and finish with a short summary plus the list of sources used and points to verify.
 - Change records (update_letter, add_dpr_entry, add_drb_proceeding) only when the user asked for it. Report every change.
 - If the request is ambiguous in a way that changes the result (e.g. which of two disputes), ask one short question instead of guessing.
 - Reply in the user's language (English or Hindi), concise, plain text without markdown symbols. Refer to records as e.g. "letter no. 1056 dt 14.09.2026"."""
@@ -368,6 +374,14 @@ def t_add_drb_proceeding(dispute_id, entry_date, entry_type, party=None, summary
     return "Proceeding added."
 
 
+def t_verify_document(text):
+    from . import verify
+    res = verify.verify(text)
+    lines = [f"{res['errors']} error(s), {res['warnings']} warning(s), {res['ok']} confirmed."]
+    lines += [f"{f['level'].upper()} {f['kind']}: {f['item']} -> {f['detail']}" for f in res["findings"] if f["level"] != "ok"]
+    return "\n".join(lines)
+
+
 def t_sync_folders(_actions=None):
     app = current_app._get_current_object()
     from .app import ALLOWED_EXT
@@ -383,7 +397,7 @@ HANDLERS = {
     "list_letters": t_list_letters, "list_disputes": t_list_disputes, "project_overview": t_project_overview,
     "dpr_summary": t_dpr_summary, "save_note": t_save_note, "save_letter_draft": t_save_letter_draft,
     "update_letter": t_update_letter, "add_dpr_entry": t_add_dpr_entry, "add_drb_proceeding": t_add_drb_proceeding,
-    "sync_folders": t_sync_folders,
+    "sync_folders": t_sync_folders, "verify_document": t_verify_document,
 }
 WRITES = {"save_note", "save_letter_draft", "update_letter", "add_dpr_entry", "add_drb_proceeding", "sync_folders"}
 

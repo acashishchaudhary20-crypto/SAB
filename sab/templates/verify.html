@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Verify{% endblock %}
+{% block content %}
+<h1>✔ Verify a note / letter before issue</h1>
+<p class="muted small">Checks a finished document against your records: letter numbers and their dates, day counts between dates,
+amounts and chainages, impossible dates and unfilled blanks. Tick “AI fact check” to have Claude compare every statement with the
+source letters and documents. Nothing is changed — this only reports.</p>
+
+<form method="post" enctype="multipart/form-data" class="card">
+  <label><span>Title (optional)</span><input name="title" value="{{ title }}"></label>
+  <label><span>Paste the text of the note / letter</span>
+    <textarea name="content" rows="14" class="mono" placeholder="Paste here, or upload the Word / PDF file below">{{ text }}</textarea></label>
+  <div class="actions">
+    <label style="flex-direction:row;align-items:center;gap:6px;margin:0"><span style="font-weight:400">or upload file (.docx / .pdf / .txt)</span>
+      <input type="file" name="file" accept=".docx,.pdf,.txt"></label>
+  </div>
+  <div class="actions" style="margin-top:8px">
+    <label style="flex-direction:row;align-items:center;gap:6px;margin:0">
+      <input type="checkbox" name="ai" value="1" {{ 'checked' if ai_available }} {{ 'disabled' if not ai_available }}>
+      <span style="font-weight:400">Also do AI fact check {{ '(needs API key)' if not ai_available else '(about a minute)' }}</span></label>
+    <button class="btn">✔ Verify</button>
+  </div>
+</form>
+
+{% if result %}
+<section class="card">
+  <div class="head">
+    <h2>{{ '✅ PASSED — no errors found' if result.passed else '❌ NOT PASSED — fix the errors below' }}</h2>
+    <span class="small muted">{{ result.checked_at }}</span>
+  </div>
+  <p><strong class="err-t">{{ result.errors }} error(s)</strong> · <strong class="warn-t">{{ result.warnings }} to check</strong> · <strong class="ok-t">{{ result.ok }} confirmed</strong></p>
+  {% if result.findings %}
+  <div class="table-wrap"><table>
+    <tr><th></th><th>Check</th><th>In the document</th><th>Result</th></tr>
+    {% for f in result.findings %}
+    <tr class="{{ 'overdue' if f.level=='error' }}"><td>{{ {'error':'❌','warning':'⚠','ok':'✅'}[f.level] }}</td><td>{{ f.kind }}</td><td>{{ f.item }}</td>
+      <td>{{ f.detail }}{% if f.link %} — <a href="{{ f.link }}" target="_blank">open</a>{% endif %}</td></tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<p class="muted">No letter numbers, dates, amounts or chainages found to check.</p>{% endif %}
+</section>
+
+{% if result.ai %}
+<section class="card">
+  <h2>🤖 AI fact check</h2>
+  <p class="pre">{{ result.ai.overall }}</p>
+  <div class="table-wrap"><table>
+    <tr><th></th><th>Statement</th><th>Evidence</th><th>Correction</th></tr>
+    {% for c in result.ai.claims %}
+    <tr class="{{ 'overdue' if c.verdict=='contradicted' }}">
+      <td title="{{ c.verdict }}">{{ {'supported':'✅','contradicted':'❌','not_found':'❓','judgement':'💭'}[c.verdict] }}</td>
+      <td>{{ c.statement }}</td><td class="small">{{ c.evidence }}{% if c.source %}<br><em>{{ c.source }}</em>{% endif %}</td><td>{{ c.correction }}</td></tr>
+    {% endfor %}
+  </table></div>
+  <details class="small muted"><summary>Sources compared ({{ result.ai.sources|length }})</summary><ul>{% for s in result.ai.sources %}<li>{{ s }}</li>{% endfor %}</ul></details>
+  <p class="small muted">✅ confirmed by records · ❌ contradicted · ❓ not in records · 💭 opinion / judgement</p>
+</section>
+{% elif result.ai_error %}<div class="flash error">{{ result.ai_error }}</div>{% endif %}
+{% endif %}
+{% endblock %}
