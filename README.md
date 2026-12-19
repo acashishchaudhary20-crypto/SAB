@@ -113,6 +113,14 @@ The more of your past notes and letters you import, the better it matches your o
 - File attachments (PDF, Word, Excel, images, DWG, ZIP…) on every record.
 - Project settings (project name, contract no., parties, our role, signatory) used in all drafts and reports.
 
+## 🧭 PIU Ayodhya Assistant – Claude plugin (v2)
+
+The folder `piu-ayodhya-assistant/` is the Claude skill for all Manager (Technical) work at NHAI PIU Ayodhya: letters and
+office notes, searching every chat / mailbox / drive / connected PC folder and the office registers, detailed estimates and
+MoRTH SDB rate analyses, CAD drawings (DXF + PDF), land acquisition and compensation, design notes and contract matters
+(COS, EOT, IPC, DRB). See `piu-ayodhya-assistant/README.md`. To install by hand, upload
+`chat-tools/piu-ayodhya-assistant-v2.zip` on claude.ai (Customize → Plugins/Skills).
+
 ## Install & run
 
 Requires Python 3.10+.
